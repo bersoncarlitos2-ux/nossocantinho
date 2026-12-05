@@ -294,7 +294,6 @@ label.f>input,label.f>textarea,label.f>select{margin-top:6px}
         <h3>Notificações fofas 🔔</h3>
         <p id="pushTxt" class="muted" style="font-weight:700"></p>
         <div class="row" style="margin-top:10px;flex-wrap:wrap" id="pushBtns"></div>
-        <label class="f" style="display:flex;align-items:center;gap:10px"><input type="checkbox" id="soundChk" style="width:22px;height:22px;accent-color:#ff5fa2;margin:0"> Som fofo dentro do app 🎵</label>
       </div>
 
       <div class="card sun hero" id="heroGift">
@@ -529,24 +528,9 @@ label.f>input,label.f>textarea,label.f>select{margin-top:6px}
     var t = $('#toast'); t.textContent = msg; t.hidden = false;
     clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, 2800);
   }
-  /* som fofo (sintetizado, não precisa de ficheiros) */
-  var AC = null;
-  function unlockAudio() { try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) {} }
-  ['pointerdown', 'touchstart', 'keydown'].forEach(function (ev) { document.addEventListener(ev, unlockAudio, { passive: true }); });
-  function chime(kind) {
-    if (load('nc_sound') === '0' || !AC || AC.state !== 'running') return;
-    var seq = kind === 'chat' ? [988, 1319] : kind === 'gift' ? [523, 659, 784, 1047, 1319] : [784, 988, 1319, 1568];
-    var t = AC.currentTime;
-    seq.forEach(function (f, i) {
-      var s = t + i * 0.11;
-      [[f, 'sine', 0.22], [f * 2, 'triangle', 0.06]].forEach(function (v) {
-        var o = AC.createOscillator(), g = AC.createGain();
-        o.type = v[1]; o.frequency.value = v[0]; o.connect(g); g.connect(AC.destination);
-        g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(v[2], s + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, s + 0.5);
-        o.start(s); o.stop(s + 0.55);
-      });
-    });
-  }
+  /* sem som dentro do app: o som dos avisos é o original do telemóvel */
+  function unlockAudio() {}
+  function chime() {}
   var bannerTimer;
   function banner(txt, fn, kind) {
     var b = $('#banner'); b.textContent = txt; b.hidden = false;
@@ -696,7 +680,6 @@ label.f>input,label.f>textarea,label.f>select{margin-top:6px}
   }
   function renderPush() {
     var txt = $('#pushTxt'), box = $('#pushBtns'); if (!txt) return; clear(box);
-    $('#soundChk').checked = load('nc_sound') !== '0';
     if (!pushSupported()) {
       txt.textContent = 'Este navegador não deixa receber avisos. No iPhone: toca em Partilhar e depois em "Adicionar ao ecrã principal", e abre o app por lá.';
       return;
@@ -742,7 +725,6 @@ label.f>input,label.f>textarea,label.f>select{margin-top:6px}
     if (pushSupported() && Notification.permission === 'granted' && load('nc_push') === '1') subscribePush().catch(function () {});
     renderPush();
   }
-  $('#soundChk').addEventListener('change', function () { store('nc_sound', this.checked ? '1' : '0'); if (this.checked) { unlockAudio(); setTimeout(function () { chime('ping'); }, 80); } });
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', function (ev) {
       var d = ev.data || {};
