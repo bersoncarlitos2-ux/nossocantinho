@@ -106,6 +106,12 @@
     document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); });
     window.addEventListener('online', poll);
   }
+  function setPollMs(ms) {
+    if (ms === POLL_MS) return;
+    POLL_MS = ms;
+    if (timer) { clearInterval(timer); timer = null; startTimerOnly(); }
+  }
+  function startTimerOnly() { timer = setInterval(function () { if (!document.hidden) poll(); }, POLL_MS); }
 
   /* ---------- referência ---------- */
   function Ref(room, path) { this.room = room; this.path = path; this.key = path.length ? path[path.length - 1] : null; }
@@ -128,6 +134,7 @@
       return Promise.all(jobs);
     }).then(function () { poll(); });
   };
+  Ref.prototype.remove = function () { return this.set(null); };
   Ref.prototype.push = function (v) {
     var r = this.child(newKey());
     if (v !== undefined) r.set(v);
@@ -161,6 +168,7 @@
 
   window.NC_DB = {
     SV: SV,
+    setPollMs: setPollMs,
     init: function (c) { cfg = c; ready(); },
     ref: function (p) {
       var parts = split(p);               // 'rooms/<codigo>'

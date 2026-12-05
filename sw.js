@@ -9,7 +9,7 @@ self.addEventListener('fetch', function (e) {
   e.respondWith(
     fetch(req).then(function (res) {
       var copy = res.clone();
-      caches.open('cantinho-v1').then(function (c) { c.put(req, copy); }).catch(function () {});
+      caches.open('cantinho-v2').then(function (c) { c.put(req, copy); }).catch(function () {});
       return res;
     }).catch(function () { return caches.match(req); })
   );
