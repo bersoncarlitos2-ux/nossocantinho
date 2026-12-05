@@ -163,12 +163,13 @@
         poll();
         if (done) done(null, true, snapOf(res));
       });
-    }).catch(function (e) { if (done) done(e, false, snapOf(null)); });
+    }).catch(function (e) { try { console.error('NC transaction', e && e.stack || e); } catch (x) {} if (done) done(e, false, snapOf(null)); });
   };
 
   window.NC_DB = {
     SV: SV,
     setPollMs: setPollMs,
+    refresh: function () { return poll(); },
     init: function (c) { cfg = c; ready(); },
     ref: function (p) {
       var parts = split(p);               // 'rooms/<codigo>'
