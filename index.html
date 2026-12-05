@@ -122,7 +122,7 @@ label.f>input,label.f>textarea,label.f>select{margin-top:6px;color:var(--text)}
 <!-- Ecrãs de arranque -->
 <div class="screen" id="nocfg" hidden>
   <h1>Quase lá</h1>
-  <p class="muted">O Firebase ainda não está ligado. Abre o ficheiro <b>firebase-config.js</b> e cola lá os dados do teu projeto.</p>
+  <p class="muted">A base de dados ainda não está ligada. Confirma o ficheiro <b>supabase-config.js</b>.</p>
 </div>
 <div class="screen" id="errscr" hidden>
   <h1>Algo correu mal</h1>
@@ -338,11 +338,9 @@ label.f>input,label.f>textarea,label.f>select{margin-top:6px;color:var(--text)}
 <div class="banner" id="banner" hidden></div>
 <div class="toast" id="toast" hidden></div>
 
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="firebase-config.js"></script>
+<script src="supabase-config.js"></script>
+<script src="supa-db.js"></script>
 <script>
 (function () {
   'use strict';
@@ -409,8 +407,8 @@ label.f>input,label.f>textarea,label.f>select{margin-top:6px;color:var(--text)}
 
   /* ---------- arranque ---------- */
   function boot() {
-    var cfg = window.FIREBASE_CONFIG;
-    if (!cfg || !cfg.apiKey || cfg.apiKey === 'COLE_AQUI') { show('nocfg'); return; }
+    var cfg = window.SUPA_CONFIG;
+    if (!cfg || !cfg.url || !cfg.key) { show('nocfg'); return; }
     var saved = null;
     try { saved = JSON.parse(localStorage.getItem('nc_me') || 'null'); } catch (e) {}
     if (saved && saved.name && saved.room && saved.key) { S.me = saved; S.mode = 'resume'; connect(); } else { show('setup'); }
@@ -462,16 +460,14 @@ label.f>input,label.f>textarea,label.f>select{margin-top:6px;color:var(--text)}
 
   function connect() {
     try {
-      if (!firebase.apps.length) firebase.initializeApp(window.FIREBASE_CONFIG);
-      SV = firebase.database.ServerValue;
-    } catch (e) { fail('Não consegui iniciar o Firebase. Confirma os dados no firebase-config.js.'); return; }
-    firebase.auth().signInAnonymously().then(gate).catch(function (e) {
-      fail('Não consegui entrar. No Firebase, em Authentication, ativa o método "Anónimo". (' + (e && e.code ? e.code : 'erro') + ')');
-    });
+      NC_DB.init(window.SUPA_CONFIG);
+      SV = NC_DB.SV;
+    } catch (e) { fail('Não consegui ligar à base de dados. Tenta de novo.'); return; }
+    gate();
   }
 
   function gate() {
-    root = firebase.database().ref('rooms/' + S.me.room);
+    root = NC_DB.ref('rooms/' + S.me.room);
     root.child('users').once('value').then(function (snap) {
       var users = snap.val() || {}, mode = S.mode || 'resume', mine = users[S.me.key];
       var others = Object.keys(users).filter(function (k) { return k !== S.me.key; });
@@ -506,7 +502,7 @@ label.f>input,label.f>textarea,label.f>select{margin-top:6px;color:var(--text)}
       try { localStorage.setItem('nc_me', JSON.stringify(S.me)); } catch (e) {}
       goLock();
     }).catch(function () {
-      fail('Sem permissão para ler os dados. Confirma as regras da base de dados no Firebase.');
+      fail('Não consegui ligar à base de dados. Confirma a internet e toca em Tentar de novo.');
     });
   }
 
@@ -550,7 +546,7 @@ label.f>input,label.f>textarea,label.f>select{margin-top:6px;color:var(--text)}
   });
 
   function start() {
-    root = firebase.database().ref('rooms/' + S.me.room);
+    root = NC_DB.ref('rooms/' + S.me.room);
     show('app');
     $('#who').textContent = 'Oi, ' + S.me.name;
     var tz = 'UTC';
@@ -565,7 +561,7 @@ label.f>input,label.f>textarea,label.f>select{margin-top:6px;color:var(--text)}
         S[p] = (p === 'galo' || p === 'vod') ? v : (v || {});
         onData(p);
       }, function () {
-        fail('Sem permissão para ler os dados. Confirma as regras da base de dados no Firebase.');
+        fail('Não consegui ligar à base de dados. Confirma a internet e toca em Tentar de novo.');
       });
     });
     renderWheel(); renderHeart(); renderTalk(); drawGift();
