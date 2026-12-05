@@ -651,7 +651,7 @@ label.f>input,label.f>textarea,label.f>select{margin-top:6px}
     }).then(function (r) { return r.json(); }).catch(function () { return null; });
   }
   function notify(title, body, tab, tag) {
-    if (!S.me || !root) return;
+    if (!S.me || !root || tab === 'games') return; // sem avisos de jogos
     fnCall({ action: 'notify', room: S.me.room, from: myKey(), title: title, body: body || 'Abre o cantinho pra ver 💕', tab: tab || 'home', tag: tag || 'cantinho' });
   }
   function pushSupported() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
@@ -666,12 +666,12 @@ label.f>input,label.f>textarea,label.f>select{margin-top:6px}
       return reg.pushManager.getSubscription().then(function (sub) {
         if (sub) return sub;
         return fnCall({ action: 'key' }).then(function (r) {
-          if (!r || !r.publicKey) throw new Error('key');
+          if (!r || !r.publicKey) throw new Error('rede');
           return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToU8(r.publicKey) });
         });
       });
     }).then(function (sub) {
-      return fnCall({ action: 'subscribe', room: S.me.room, key: myKey(), sub: sub.toJSON() }).then(function (r) { return !!(r && r.ok); });
+      return fnCall({ action: 'subscribe', room: S.me.room, key: myKey(), sub: sub.toJSON() }).then(function (r) { if (!(r && r.ok)) throw new Error('rede'); return true; });
     });
   }
   function dropPush() {
@@ -709,20 +709,34 @@ label.f>input,label.f>textarea,label.f>select{margin-top:6px}
       box.appendChild(h('button', { class: 'btn alt sm', type: 'button', text: 'Desligar', onclick: function () { dropPush().then(function () { renderPush(); toast('Avisos desligados.'); }); } }));
       return;
     }
-    txt.textContent = 'Liga pra receber um aviso fofo no telemóvel sempre que o teu amor mandar mensagem, carinho, girar o presentinho ou jogar, mesmo com o app fechado 💕';
+    txt.textContent = (pushErr ? '⚠️ ' + pushErr + ' ' : '') + 'Liga pra receber um aviso fofo no telemóvel quando o teu amor mandar mensagem, carinho ou girar o presentinho, mesmo com o app fechado 💕';
     box.appendChild(h('button', { class: 'btn', type: 'button', text: 'Ligar notificações 🔔', onclick: enablePush }));
+  }
+  var pushErr = '';
+  function pushWhy(e) {
+    var n = (e && (e.message || e.name)) || '';
+    if (n === 'rede') return 'Sem internet boa agora. Liga os dados ou o Wi-Fi e tenta de novo.';
+    if (e && e.name === 'AbortError') return 'O telemóvel não conseguiu falar com o serviço de avisos do Google. Confirma que tens internet e tenta de novo daqui a pouco.';
+    if (e && e.name === 'NotAllowedError') return 'A permissão foi negada. Deixa as Notificações em Permitir.';
+    if (e && e.name === 'InvalidStateError') return 'Fecha o app, abre de novo e tenta outra vez.';
+    return 'Deu um erro (' + (e && e.name ? e.name : 'desconhecido') + '). Tenta de novo.';
+  }
+  function tryPush(n) {
+    return subscribePush().catch(function (e) {
+      if (n > 0) return new Promise(function (r) { setTimeout(r, 2500); }).then(function () { return tryPush(n - 1); });
+      throw e;
+    });
   }
   function enablePush() {
     if (!pushSupported()) { renderPush(); return; }
-    unlockAudio();
+    unlockAudio(); pushErr = '';
+    var btn = $('#pushBtns button'); if (btn) { btn.disabled = true; btn.textContent = 'A ligar… ⏳'; }
     Notification.requestPermission().then(function (p) {
       if (p !== 'granted') { toast('Sem permissão, mor. Deixa as notificações em Permitir.'); renderPush(); return; }
-      return subscribePush().then(function (ok) {
-        if (ok) { store('nc_push', '1'); toast('Notificações ligadas, mor! 🔔💕'); localTest(); }
-        else toast('Não consegui ligar agora, tenta de novo, bb.');
-        renderPush();
+      return tryPush(2).then(function () {
+        store('nc_push', '1'); toast('Notificações ligadas, mor! 🔔💕'); localTest(); renderPush();
       });
-    }).catch(function () { toast('Não consegui ligar agora, tenta de novo, bb.'); renderPush(); });
+    }).catch(function (e) { pushErr = pushWhy(e); toast('Não consegui ligar. ' + pushErr); renderPush(); });
   }
   function syncPush() {
     if (pushSupported() && Notification.permission === 'granted' && load('nc_push') === '1') subscribePush().catch(function () {});
@@ -1622,7 +1636,9 @@ label.f>input,label.f>textarea,label.f>select{margin-top:6px}
       return cur;
     }, function (err, committed, snap) {
       if (err || !committed) { gspin = false; renderGiftInfo(); toast('Acabaram os teus 5 giros de hoje, mor. Volta amanhã kkkk'); return; }
-      var n = snap.val().total, id = pickPrize(n, iAmHer);
+      var n = snap.val().total, id = pickPrize(n, iAmHer), last = load('nc_lastprize');
+      if (id === last && n % 13 !== 0 && n % 30 !== 0) { for (var t = 0; t < 4 && id === last; t++) id = pickPrize(n, iAmHer); } /* não repete o mesmo duas vezes seguidas */
+      store('nc_lastprize', id);
       animateGift(id);
     });
   }
